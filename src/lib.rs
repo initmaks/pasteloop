@@ -41,7 +41,7 @@ use crate::clipboard::{CaptureRules, Skip};
 use crate::macos::{StatusCommand, StatusItem, StatusShortcuts};
 use crate::panel::{PanelEvent, PanelView};
 use crate::settings::Settings;
-use crate::state::{AppState, BackupStatus};
+use crate::state::{AppState, BackupStatus, HotkeyProblems};
 use crate::store::Store;
 use gpui::Focusable as _;
 
@@ -400,14 +400,31 @@ fn register_hotkeys(
     let panel_hotkey = parse_hotkey(&settings.activation_hotkey)?;
     let queue_hotkey = parse_hotkey(&settings.queue_hotkey)?;
     // Registration fails when another app holds the same shortcut (Paste uses Shift-Cmd-V too).
-    // PasteLoop keeps running: the menu-bar item still opens the panel, and Settings can pick
-    // another shortcut.
-    if let Err(err) = manager.register(panel_hotkey) {
-        warn!("activation hotkey not registered: {err}");
-    }
-    if let Err(err) = manager.register(queue_hotkey) {
-        warn!("queue hotkey not registered: {err}");
-    }
+    // PasteLoop keeps running: the menu-bar item still opens the panel, and Settings shows the
+    // problem under the shortcut.
+    let problems = HotkeyProblems {
+        activation: manager.register(panel_hotkey).err().map(|err| {
+            warn!("activation hotkey not registered: {err}");
+            hotkey_problem(&err)
+        }),
+        queue: manager.register(queue_hotkey).err().map(|err| {
+            warn!("queue hotkey not registered: {err}");
+            hotkey_problem(&err)
+        }),
+    };
+    let shown = |key: &str, problem: &Option<String>| match problem {
+        Some(_) => format!("{key} (not registered)"),
+        None => key.to_string(),
+    };
+    info!(
+        "hotkeys: {} / {}",
+        shown(&settings.activation_hotkey, &problems.activation),
+        shown(&settings.queue_hotkey, &problems.queue)
+    );
+    state.update(cx, |s, cx| {
+        s.hotkey_problems = problems;
+        cx.notify();
+    });
     let (tx, mut rx) = unbounded::<HotkeyEvent>();
     let panel_id = panel_hotkey.id();
     GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
@@ -431,11 +448,19 @@ fn register_hotkeys(
         }
     })
     .detach();
-    info!(
-        "hotkeys registered: {} / {}",
-        settings.activation_hotkey, settings.queue_hotkey
-    );
     Ok(())
+}
+
+/// What Settings says under a global shortcut that macOS would not register.
+fn hotkey_problem(err: &global_hotkey::Error) -> String {
+    match err {
+        global_hotkey::Error::AlreadyRegistered(_) => {
+            "Another app uses this shortcut. Choose a different one, or quit that app and click \
+             Try Again."
+                .into()
+        }
+        err => format!("This shortcut could not be set up: {err}"),
+    }
 }
 
 fn spawn_status_commands(
@@ -1334,6 +1359,14 @@ mod tests {
             .collect();
         let (bindings, _) = keymap.bindings_for_input(&[Keystroke::parse(key).unwrap()], &contexts);
         bindings.first().map(|b| b.action().name())
+    }
+
+    #[test]
+    fn taken_hotkey_explains_itself() {
+        let taken = global_hotkey::Error::AlreadyRegistered(parse_hotkey("shift-cmd-v").unwrap());
+        assert!(hotkey_problem(&taken).starts_with("Another app uses this shortcut."));
+        let other = global_hotkey::Error::FailedToRegister("status -9878".into());
+        assert!(hotkey_problem(&other).ends_with("status -9878"));
     }
 
     const CARDS: &[&str] = &["Panel"];
