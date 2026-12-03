@@ -399,9 +399,12 @@ fn register_hotkeys(
     let manager = GlobalHotKeyManager::new().context("hotkey manager")?;
     let panel_hotkey = parse_hotkey(&settings.activation_hotkey)?;
     let queue_hotkey = parse_hotkey(&settings.queue_hotkey)?;
-    manager
-        .register(panel_hotkey)
-        .context("register activation hotkey")?;
+    // Registration fails when another app holds the same shortcut (Paste uses Shift-Cmd-V too).
+    // PasteLoop keeps running: the menu-bar item still opens the panel, and Settings can pick
+    // another shortcut.
+    if let Err(err) = manager.register(panel_hotkey) {
+        warn!("activation hotkey not registered: {err}");
+    }
     if let Err(err) = manager.register(queue_hotkey) {
         warn!("queue hotkey not registered: {err}");
     }
