@@ -109,6 +109,7 @@ against a scratch database. Quit any other clipboard manager that uses Shift-Cmd
 | 9 | Accessibility → Reduce Motion on | Show/hide only fade; cards do not lift | — |
 | 10 | Cmd-, with the bar tall (Settings → Appearance), then with it short | Settings opens frontmost, centered in the space above the bar and never under it; with little room it is shorter, down to its minimum; closing it returns focus to the previous app | `settings window opened`, `settings window closed` |
 | 11 | Settings → Shortcuts → click Activate PasteLoop, press Ctrl-Alt-Cmd-P | Shortcut re-registers immediately | `hotkeys re-registered` |
+| 11a | With Paste running on Shift-Cmd-V, launch PasteLoop and open Settings; quit Paste and click Try Again | PasteLoop starts; under Activate PasteLoop (General and Shortcuts): "Another app uses this shortcut…" with Try Again; after Try Again the message goes and the shortcut works | `activation hotkey not registered: HotKey already registered`, `hotkeys: shift-cmd-v (not registered) / …`, then `hotkeys: shift-cmd-v / …` |
 | 12 | Settings → General → Keep history → 1 day (with older items) | Confirmation naming the count; Delete and Apply removes them | `sweep: expired=N` |
 
 ## Appearance settings

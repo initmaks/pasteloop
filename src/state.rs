@@ -240,6 +240,14 @@ pub struct AppState {
     pub settings_open: bool,
     pub queue: PasteQueue,
     pub backup: BackupState,
+    pub hotkey_problems: HotkeyProblems,
+}
+
+/// Why each global hotkey is not registered, for Settings. `None` means it works.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HotkeyProblems {
+    pub activation: Option<String>,
+    pub queue: Option<String>,
 }
 
 /// Where the iCloud Drive backup stands, for Settings.
@@ -368,6 +376,7 @@ impl AppState {
             settings_open: false,
             queue: PasteQueue::default(),
             backup,
+            hotkey_problems: HotkeyProblems::default(),
         };
         state.refresh_collections();
         state.refresh_apps();

@@ -381,6 +381,39 @@ impl SettingsView {
             }))
     }
 
+    /// Why a global shortcut is not registered, shown under its row, with a retry for after the
+    /// app holding it quits.
+    fn hotkey_problem(
+        &self,
+        field: HotkeyField,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement> {
+        let problems = &self.state.read(cx).hotkey_problems;
+        let (problem, id) = match field {
+            HotkeyField::Activation => (problems.activation.clone()?, "hk-activation-retry"),
+            HotkeyField::Queue => (problems.queue.clone()?, "hk-queue-retry"),
+            HotkeyField::NextCollection | HotkeyField::PrevCollection => return None,
+        };
+        Some(
+            div()
+                .pb(px(4.))
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(self.theme.text_secondary)
+                        .child(problem),
+                )
+                .child(self.button(id.into(), "Try Again", false, cx, |_, _, cx| {
+                    cx.emit(SettingsEvent::HotkeysChanged)
+                })),
+        )
+    }
+
     // ---- sections ------------------------------------------------------------------------------
 
     fn render_general(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -391,6 +424,7 @@ impl SettingsView {
             "Activate PasteLoop",
             self.hotkey_button(HotkeyField::Activation, &s.activation_hotkey, cx),
         ));
+        col = col.children(self.hotkey_problem(HotkeyField::Activation, cx));
         col = col.child(self.row(
             "Paste items",
             self.segmented(
@@ -667,7 +701,9 @@ impl SettingsView {
             .flex_col()
             .gap(px(8.))
             .child(self.row("Activate PasteLoop", self.hotkey_button(HotkeyField::Activation, &s.activation_hotkey, cx)))
+            .children(self.hotkey_problem(HotkeyField::Activation, cx))
             .child(self.row("Activate Paste Queue", self.hotkey_button(HotkeyField::Queue, &s.queue_hotkey, cx)))
+            .children(self.hotkey_problem(HotkeyField::Queue, cx))
             .child(self.row("Next collection", self.hotkey_button(HotkeyField::NextCollection, &s.next_collection_key, cx)))
             .child(self.row("Previous collection", self.hotkey_button(HotkeyField::PrevCollection, &s.previous_collection_key, cx)))
             .child(self.row(
